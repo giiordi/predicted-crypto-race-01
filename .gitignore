@@ -1,0 +1,5 @@
+STATUS-entry.md
+.env
+__pycache__/
+*.pyc
+.bot-state.json
