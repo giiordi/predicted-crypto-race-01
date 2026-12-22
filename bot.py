@@ -41,6 +41,7 @@ Standard library only; runs on Python 3.10+.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import math
 import os
@@ -290,7 +291,8 @@ class Venue:
                 raise RuntimeError(
                     f"{method} {path} -> {exc.code}: {detail}"
                 ) from exc
-            except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
+            except (urllib.error.URLError, ConnectionError, TimeoutError,
+                    http.client.HTTPException) as exc:
                 # A dropped connection on a read is safe to retry; on an
                 # order POST the client_order_id makes a retry idempotent,
                 # since the venue answers a repeated id with the first order.
@@ -303,7 +305,12 @@ class Venue:
 
     def positions(self) -> dict[str, float]:
         raw = self._call("GET", "/v1/positions")
-        rows = raw.get("positions", raw if isinstance(raw, list) else [])
+        if isinstance(raw, list):
+            rows = raw
+        else:
+            # The venue wraps rows in "items"; older shapes used
+            # "positions". Accept either rather than trading blind.
+            rows = raw.get("items") or raw.get("positions") or []
         holdings: dict[str, float] = {}
         for row in rows:
             symbol = row.get("symbol", "")
